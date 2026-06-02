@@ -9,6 +9,7 @@ import { resolveProject } from '../lib/workspace.js';
 import { createProvider } from '../lib/provider-factory.js';
 import { heading, success, error, dim } from '../lib/format.js';
 import { auditLog } from '../lib/audit.js';
+import { sanitizedSpawnEnv } from '../lib/env-sanitize.js';
 import { postActivityToLoka } from '../lib/audit-bridge.js';
 
 export interface AgentMeta {
@@ -304,7 +305,7 @@ export async function agentSpawnCommand(slug: string, options: SpawnOptions): Pr
       cwd,
       detached: true,
       stdio: ['ignore', out, out],
-      env: { ...process.env, CLAUDECODE: undefined },
+      env: sanitizedSpawnEnv(),   // AF-51: full deny-list, not just CLAUDECODE
     });
 
     child.unref();
@@ -451,7 +452,7 @@ export async function agentSpawnCommand(slug: string, options: SpawnOptions): Pr
       cwd: projectDir,
       detached: true,
       stdio: ['ignore', out, out],
-      env: { ...process.env, CLAUDECODE: undefined },
+      env: sanitizedSpawnEnv(),   // AF-51: full deny-list, not just CLAUDECODE
     });
 
     child.unref();

@@ -7,6 +7,7 @@
  */
 
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { sanitizedSpawnEnv } from './env-sanitize.js';
 
 export interface RunAgentOptions {
   model?: string;
@@ -51,6 +52,7 @@ export async function runAgent(
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
       persistSession: false,
+      env: sanitizedSpawnEnv(),   // AF-51: strip inherited Claude-session markers
     },
   });
 
