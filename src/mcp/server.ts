@@ -17,8 +17,11 @@
  *   - mutations  (create/update task, create project, sync)
  *   - execution  (spawn job — async; returns a ticket, result via callback/poll)
  */
+import { createServer as createHttpServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
@@ -315,70 +318,168 @@ const TOOLS: ToolDef[] = [
 
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 
-// ── server wiring ─────────────────────────────────────────────────────────────
+// ── server factory ────────────────────────────────────────────────────────────
 
-const server = new Server(
-  { name: 'agent-factory', version: '0.1.0' },
-  { capabilities: { tools: {} } },
-);
+/** Build a configured MCP Server with the tool handlers. A fresh instance is
+ *  created per stateless HTTP request, or once for the stdio transport. */
+function buildServer(): Server {
+  const server = new Server(
+    { name: 'agent-factory', version: '0.1.0' },
+    { capabilities: { tools: {} } },
+  );
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: TOOLS.map((t) => ({
-    name: t.name,
-    description: t.description,
-    inputSchema: t.inputSchema,
-  })),
-}));
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: TOOLS.map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.inputSchema,
+    })),
+  }));
 
-server.setRequestHandler(CallToolRequestSchema, async (req) => {
-  const tool = BY_NAME.get(req.params.name);
-  if (!tool) {
-    return { isError: true, content: [{ type: 'text', text: `Unknown tool: ${req.params.name}` }] };
+  server.setRequestHandler(CallToolRequestSchema, async (req) => {
+    const tool = BY_NAME.get(req.params.name);
+    if (!tool) {
+      return { isError: true, content: [{ type: 'text', text: `Unknown tool: ${req.params.name}` }] };
+    }
+
+    const configError = serviceConfigError();
+    if (configError) {
+      return { isError: true, content: [{ type: 'text', text: configError }] };
+    }
+
+    const args = (req.params.arguments ?? {}) as Json;
+    let call: ServiceCall;
+    try {
+      call = tool.build(args);
+    } catch (err) {
+      // Bad/missing argument — surface a clear message, no request made.
+      return { isError: true, content: [{ type: 'text', text: (err as Error).message }] };
+    }
+
+    try {
+      const res = await afRequest(call.method, call.path, { query: call.query, body: call.body });
+      const summary = `${call.method} ${call.path} → HTTP ${res.status}`;
+      const bodyText =
+        typeof res.body === 'string' ? res.body : JSON.stringify(res.body, null, 2);
+      return {
+        isError: !res.ok,
+        content: [{ type: 'text', text: `${summary}\n${bodyText}` }],
+      };
+    } catch (err) {
+      // Transport failure (service down / unreachable) — report, never crash.
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: `Could not reach af serve at ${AF_BASE} (${(err as Error).message}). `
+              + 'Is the service running and AF_SERVICE_URL correct?',
+          },
+        ],
+      };
+    }
+  });
+
+  return server;
+}
+
+// ── transports ─────────────────────────────────────────────────────────────────
+
+async function runStdio(): Promise<void> {
+  await buildServer().connect(new StdioServerTransport());
+  // stderr is safe for logs (stdout is the JSON-RPC channel).
+  console.error(`agent-factory MCP server (stdio) ready (${TOOLS.length} tools) → ${AF_BASE}`);
+}
+
+/** Read + JSON-parse a request body (bounded). Returns undefined for empty. */
+function readBody(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (c) => {
+      data += c;
+      if (data.length > 4_000_000) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        resolve(data ? JSON.parse(data) : undefined);
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+async function handleHttp(
+  req: IncomingMessage,
+  res: ServerResponse,
+  opts: { token: string; path: string },
+): Promise<void> {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+
+  // Unauthenticated liveness probe.
+  if (req.method === 'GET' && url.pathname === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, tools: TOOLS.length }));
+    return;
+  }
+  if (url.pathname !== opts.path) {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not found' }));
+    return;
+  }
+  // Optional MCP-layer bearer — distinct from the AF_SERVICE_SECRET the tools
+  // forward downstream. Guards the MCP endpoint itself on a shared network.
+  if (opts.token) {
+    if (req.headers['authorization'] !== `Bearer ${opts.token}`) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'unauthorized' }));
+      return;
+    }
   }
 
-  const configError = serviceConfigError();
-  if (configError) {
-    return { isError: true, content: [{ type: 'text', text: configError }] };
-  }
+  // Stateless Streamable HTTP: a fresh server + transport per request.
+  const body = req.method === 'POST' ? await readBody(req) : undefined;
+  const server = buildServer();
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  res.on('close', () => {
+    void transport.close();
+    void server.close();
+  });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, body);
+}
 
-  const args = (req.params.arguments ?? {}) as Json;
-  let call: ServiceCall;
-  try {
-    call = tool.build(args);
-  } catch (err) {
-    // Bad/missing argument — surface a clear message, no request made.
-    return { isError: true, content: [{ type: 'text', text: (err as Error).message }] };
-  }
+async function runHttp(): Promise<void> {
+  const port = Number(process.env.MCP_HTTP_PORT ?? 4151);
+  const host = process.env.MCP_HTTP_BIND ?? '0.0.0.0';
+  const token = process.env.MCP_HTTP_TOKEN ?? '';
+  const path = process.env.MCP_HTTP_PATH ?? '/mcp';
 
-  try {
-    const res = await afRequest(call.method, call.path, { query: call.query, body: call.body });
-    const summary = `${call.method} ${call.path} → HTTP ${res.status}`;
-    const bodyText =
-      typeof res.body === 'string' ? res.body : JSON.stringify(res.body, null, 2);
-    return {
-      isError: !res.ok,
-      content: [{ type: 'text', text: `${summary}\n${bodyText}` }],
-    };
-  } catch (err) {
-    // Transport failure (service down / unreachable) — report, never crash.
-    return {
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: `Could not reach af serve at ${AF_BASE} (${(err as Error).message}). `
-            + 'Is the service running and AF_SERVICE_URL correct?',
-        },
-      ],
-    };
-  }
-});
+  const httpServer = createHttpServer((req, res) => {
+    handleHttp(req, res, { token, path }).catch((err) => {
+      console.error('HTTP handler error:', err);
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'internal error' }));
+      }
+    });
+  });
+  httpServer.listen(port, host, () => {
+    console.error(
+      `agent-factory MCP server (http) on http://${host}:${port}${path} `
+        + `(${TOOLS.length} tools) → ${AF_BASE}${token ? ' [bearer required]' : ' [no MCP auth]'}`,
+    );
+  });
+}
 
 async function main(): Promise<void> {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-  // stderr is safe for logs (stdout is the JSON-RPC channel).
-  console.error(`agent-factory MCP server ready (${TOOLS.length} tools) → ${AF_BASE}`);
+  const transport = (process.env.MCP_TRANSPORT ?? 'stdio').toLowerCase();
+  if (transport === 'http' || transport === 'streamable-http') {
+    await runHttp();
+  } else {
+    await runStdio();
+  }
 }
 
 main().catch((err) => {

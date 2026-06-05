@@ -1,0 +1,36 @@
+# Agent Factory MCP server (HTTP transport). Reference unit for Hanuman.
+# Exposes the MCP tool surface over streamable-HTTP so MCP clients on the LAN /
+# tailnet (e.g. Vayu) can drive AF without a per-client integration. It forwards
+# every tool call to `af serve` (AF-53), so af-serve.service must be running.
+#
+# Install: sudo cp deploy/af-mcp.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#          sudo systemctl enable --now af-mcp.service
+# NOTE: adjust the node path to `which node` (Node >= 22). Build first: `npm run build`.
+# Config/secrets live in /home/vanara/.af/service.env (chmod 600, NOT committed):
+#   AF_SERVICE_SECRET=…            # same Bearer the MCP server forwards to af serve
+#   AF_SERVICE_URL=http://100.64.41.76:4150
+#   MCP_TRANSPORT=http
+#   MCP_HTTP_PORT=4151
+#   MCP_HTTP_BIND=0.0.0.0          # reachable from the voice-api container via host.docker.internal
+#   MCP_HTTP_TOKEN=<stable secret> # MCP-layer Bearer; clients must send it (Vayu's MCP_SERVERS headers)
+[Unit]
+Description=Agent Factory MCP server (HTTP) — wraps af serve for MCP clients
+Documentation=file:///home/vanara/projects/agent-factory/src/mcp/README.md
+After=network-online.target tailscaled.service af-serve.service
+Wants=network-online.target
+Requires=af-serve.service
+
+[Service]
+Type=simple
+User=vanara
+Group=vanara
+WorkingDirectory=/home/vanara/projects/agent-factory
+EnvironmentFile=/home/vanara/.af/service.env
+Environment=HOME=/home/vanara
+ExecStart=/home/vanara/.nvm/versions/node/v22.22.1/bin/node /home/vanara/projects/agent-factory/dist/mcp/server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

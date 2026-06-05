@@ -27,16 +27,37 @@ agent reuses it.
 | `AF_SERVICE_URL` | `http://127.0.0.1:4150` | Base URL of the running `af serve`. It binds to the **Tailscale** interface (never 0.0.0.0), so off-box clients set the tailnet address; on Hanuman alongside the service, `127.0.0.1:4150` works. |
 | `AF_SERVICE_SECRET` | — (required) | The same `Authorization: Bearer` secret the service was started with. |
 
+## Transports
+
+Selected via `MCP_TRANSPORT` (default `stdio`):
+
+| Mode | When | Extra env |
+|------|------|-----------|
+| **stdio** (default) | Client spawns the process (Claude Desktop/Code) | — |
+| **http** (streamable-HTTP) | Long-running server other hosts/containers connect to (e.g. **Vayu**) | `MCP_HTTP_PORT` (4151), `MCP_HTTP_BIND` (0.0.0.0), `MCP_HTTP_TOKEN` (optional MCP-layer Bearer), `MCP_HTTP_PATH` (/mcp) |
+
+`MCP_HTTP_TOKEN` guards the MCP endpoint itself and is **distinct** from `AF_SERVICE_SECRET`
+(which the tools forward downstream to `af serve`). `GET /healthz` is unauthenticated.
+
 ## Build & run
 
 ```sh
 npm install        # @modelcontextprotocol/sdk
 npm run build      # tsc → dist/
-AF_SERVICE_SECRET=… npm run mcp     # or: node dist/mcp/server.js
+
+# stdio (local client spawns it):
+AF_SERVICE_SECRET=… npm run mcp
+
+# http (e.g. for Vayu) — durable via deploy/af-mcp.service, or ad-hoc:
+MCP_TRANSPORT=http MCP_HTTP_PORT=4151 MCP_HTTP_TOKEN=… \
+  AF_SERVICE_SECRET=… AF_SERVICE_URL=http://100.64.41.76:4150 node dist/mcp/server.js
+# → http://0.0.0.0:4151/mcp   (curl http://localhost:4151/healthz → {"ok":true,"tools":20})
 ```
 
-Transport is **stdio** — the MCP client spawns the process and speaks JSON-RPC over
-stdin/stdout. Smoke-test without a client:
+Vayu (jarvis-research) consumes the **http** endpoint via its MCP-client adapter (JAR-102):
+`MCP_SERVERS=[{"alias":"af","transport":"http","url":"http://host.docker.internal:4151/mcp","headers":{"Authorization":"Bearer <MCP_HTTP_TOKEN>"}}]`.
+
+Smoke-test the stdio path without a client:
 
 ```sh
 printf '%s\n%s\n' \
