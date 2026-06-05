@@ -4,16 +4,19 @@
   "description": "CLI + workspace engine for managing AI agent workflows",
   "type": "module",
   "bin": {
-    "af": "./dist/cli.js"
+    "af": "./dist/cli.js",
+    "af-mcp": "./dist/mcp/server.js"
   },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
     "start": "node dist/cli.js",
-    "af": "node dist/cli.js"
+    "af": "node dist/cli.js",
+    "mcp": "node dist/mcp/server.js"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.2.71",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "chalk": "^5.4.1",
     "cli-table3": "^0.6.5",
     "commander": "^13.1.0",
