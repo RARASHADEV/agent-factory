@@ -15,7 +15,6 @@ import {
 import {
   agentListCommand,
   agentShowCommand,
-  agentSyncCommand,
   agentSpawnCommand,
   agentStatusCommand,
 } from './commands/agent.js';
@@ -124,11 +123,6 @@ agent
   .command('show <slug>')
   .description('Show an agent profile')
   .action(agentShowCommand);
-
-agent
-  .command('sync [slug]')
-  .description('Sync agents from agent-platform API')
-  .action(agentSyncCommand);
 
 agent
   .command('spawn <slug>')

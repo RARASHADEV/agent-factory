@@ -11,11 +11,6 @@ import { heading, success, error, dim } from '../lib/format.js';
 import { auditLog } from '../lib/audit.js';
 import { sanitizedSpawnEnv } from '../lib/env-sanitize.js';
 import { postActivityToLoka } from '../lib/audit-bridge.js';
-import {
-  syncAgents,
-  AgentSyncNotConfiguredError,
-  AgentSyncError,
-} from '../lib/core/agent-sync.js';
 
 export interface AgentMeta {
   slug: string;
@@ -67,7 +62,7 @@ export function agentListCommand(): void {
   const agents = listAgentFiles();
 
   if (agents.length === 0) {
-    console.log(dim('No agents in registry. Run `af agent sync` to import from agent-platform.'));
+    console.log(dim('No agents in registry. Add agent definitions to ' + AGENTS_DIR + '.'));
     return;
   }
 
@@ -91,37 +86,6 @@ export function agentShowCommand(slug: string): void {
 
   const raw = readFileSync(agent.filePath, 'utf-8');
   console.log(raw);
-}
-
-function slugify(role: string): string {
-  return role.toLowerCase().replace(/_/g, '-');
-}
-
-export async function agentSyncCommand(slug?: string): Promise<void> {
-  try {
-    const result = await syncAgents(slug, ({ slug: agentSlug, version, model }) => {
-      console.log(success(`${agentSlug}`) + dim(` (v${version}${model ? ` · ${model}` : ''})`));
-    });
-    console.log('');
-    console.log(
-      success(`${result.count} agent${result.count === 1 ? '' : 's'} synced`) +
-        (result.skipped > 0 ? dim(` (${result.skipped} skipped)`) : ''),
-    );
-  } catch (err: any) {
-    if (err instanceof AgentSyncNotConfiguredError) {
-      console.log(error(err.message));
-      process.exit(1);
-    }
-    if (err instanceof AgentSyncError) {
-      console.log(error(err.message));
-      if (err.unreachable) {
-        console.log(dim('Is deva running? Check: curl ' + err.upstreamUrl + '/agents'));
-      }
-      process.exit(1);
-    }
-    console.log(error(`Sync failed: ${err?.message ?? String(err)}`));
-    process.exit(1);
-  }
 }
 
 interface SpawnOptions {

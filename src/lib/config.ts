@@ -83,10 +83,6 @@ export interface GlobalConfig {
   projects: ProjectEntry[];
   agents: {
     path: string;
-    upstream?: {
-      url: string;
-      secret?: string;
-    };
   };
   sdk: {
     cli: string;
@@ -105,9 +101,6 @@ const DEFAULT_CONFIG: GlobalConfig = {
   projects: [],
   agents: {
     path: AGENTS_DIR,
-    upstream: {
-      url: 'http://100.109.246.119:5003/api',
-    },
   },
   sdk: {
     cli: 'claude',

@@ -41,11 +41,6 @@ import { listAgents, showAgent } from '../lib/core/agents.js';
 import { listPipelineRuns, getPipelineRun } from '../lib/core/pipelines.js';
 import { initProject, WorkspaceExistsError } from '../lib/core/init.js';
 import { syncProject, SyncNotConfiguredError } from '../lib/core/sync.js';
-import {
-  syncAgents,
-  AgentSyncNotConfiguredError,
-  AgentSyncError,
-} from '../lib/core/agent-sync.js';
 import { takeBufferedBody } from '../lib/service-audit.js';
 import { TaskNotFoundError, ValidationError } from '../lib/task-provider.js';
 import type { TaskCreateInput } from '../lib/task-provider.js';
@@ -241,13 +236,6 @@ export const ROUTE_CATALOG: readonly RouteDoc[] = [
     plane: 'mutation',
     description: 'move / assign / log a task',
     body: 'exactly one of status | assignee | log',
-  },
-  {
-    method: 'POST',
-    path: '/agents/sync',
-    plane: 'mutation',
-    description: 'import agents from the upstream platform',
-    body: 'optional slug (sync one agent)',
   },
   {
     method: 'POST',
@@ -553,8 +541,8 @@ export function matchQueryRoute(method: string, path: string): RouteHandler | un
 // ── Mutation plane (AF-60: writes · synchronous · NEVER queued) ──────────────
 //
 // Each handler is a thin adapter over an AF-58 core write op (createTask/moveTask/
-// assignTask/logTask) or an AF-60 core maintenance op (initProject/syncProject/
-// syncAgents). It parses + validates the body, calls the core op, and serializes
+// assignTask/logTask) or an AF-60 core maintenance op (initProject/syncProject).
+// It parses + validates the body, calls the core op, and serializes
 // the result as JSON. NO business logic lives here (design §3.1 invariant). These
 // routes are synchronous: they never touch the job queue (§1 — mutations are not
 // queued). They are mounted through `mount` so they inherit auth (401) + audit.
@@ -562,10 +550,9 @@ export function matchQueryRoute(method: string, path: string): RouteHandler | un
 // Error mapping:
 //   ProjectNotFoundError    → 400 (unknown project rejected, §6 guardrail)
 //   WorkspaceExistsError    → 400 (duplicate init)
-//   Sync/AgentSync-not-configured → 400
+//   Sync-not-configured     → 400
 //   TaskNotFoundError       → 404 (unknown ticket)
 //   ValidationError / bad body → 400
-//   AgentSyncError (upstream) → 502
 //   anything else           → bubbles to dispatch's 500
 
 /** Pull the body the audit middleware already buffered (the stream is read once). */
@@ -592,7 +579,7 @@ async function runMutation(
       sendJson(res, 400, { ok: false, error: err.message });
       return;
     }
-    if (err instanceof SyncNotConfiguredError || err instanceof AgentSyncNotConfiguredError) {
+    if (err instanceof SyncNotConfiguredError) {
       sendJson(res, 400, { ok: false, error: err.message });
       return;
     }
@@ -602,10 +589,6 @@ async function runMutation(
     }
     if (err instanceof ValidationError) {
       sendJson(res, 400, { ok: false, error: err.message });
-      return;
-    }
-    if (err instanceof AgentSyncError) {
-      sendJson(res, 502, { ok: false, error: err.message });
       return;
     }
     throw err;
@@ -697,15 +680,6 @@ function mutatePatchTask(ticket: string): RouteHandler {
     });
 }
 
-/** POST /agents/sync → import agents from the upstream platform (`af agent sync`). */
-const mutateSyncAgents: RouteHandler = (req, res) =>
-  runMutation(res, async () => {
-    const body = bodyOf(req);
-    const slug = typeof body.slug === 'string' && body.slug.trim() ? body.slug : undefined;
-    const data = await syncAgents(slug);
-    sendJson(res, 200, data as unknown as Record<string, unknown>);
-  });
-
 /** POST /sync { project, mode? } → synchronize a project with Loka (`af sync`). */
 const mutateSync: RouteHandler = (req, res) =>
   runMutation(res, async () => {
@@ -722,7 +696,7 @@ const mutateSync: RouteHandler = (req, res) =>
 
 /**
  * Match a dynamic (id-bearing) mutation-plane route → a bound handler, or undefined.
- * The static mutation routes (POST /projects, POST /agents/sync, POST /sync) live in
+ * The static mutation routes (POST /projects, POST /sync) live in
  * `buildRouter`; these carry a path parameter and are matched here.
  */
 export function matchMutationRoute(method: string, path: string): RouteHandler | undefined {
@@ -784,7 +758,6 @@ export function buildRouter(jobs?: JobService, db?: ServiceDb): Map<string, Rout
   // mutation routes (POST /projects/:p/tasks, PATCH /tasks/:ticket) are matched in
   // `dispatch` via `matchMutationRoute`.
   routes.set('POST /projects', mount(db, mutateInitProject));
-  routes.set('POST /agents/sync', mount(db, mutateSyncAgents));
   routes.set('POST /sync', mount(db, mutateSync));
 
   if (jobs) {

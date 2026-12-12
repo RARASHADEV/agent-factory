@@ -67,7 +67,6 @@ export const AUDIT_ROUTES: ReadonlyMap<string, RouteAuditMeta> = new Map<string,
   // id-bearing routes (POST /projects/:p/tasks, PATCH /tasks/:ticket) are
   // resolved by matchDynamicAuditMeta below.
   ['POST /projects', { plane: 'mutation', operation: 'projects.init' }],
-  ['POST /agents/sync', { plane: 'mutation', operation: 'agents.sync' }],
   ['POST /sync', { plane: 'mutation', operation: 'projects.sync' }],
 ]);
 

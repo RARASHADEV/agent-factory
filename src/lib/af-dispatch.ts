@@ -50,7 +50,7 @@ export function createAfCliDispatch(opts: AfCliDispatchOptions = {}) {
     if (!agent) {
       throw new Error(
         `orchestrate: agent "${agentId}" not found in registry ` +
-          `(expected agents/${agentId}.md). Run \`af agent sync\` or check the domain roster.`,
+          `(expected agents/${agentId}.md). Check the agents directory or the domain roster.`,
       );
     }
 

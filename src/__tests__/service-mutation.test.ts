@@ -5,7 +5,6 @@
  *   POST  /projects                 { prefix, name? }          → init a workspace
  *   POST  /projects/:p/tasks        { title, … }               → createTask
  *   PATCH /tasks/:ticket            { status?|assignee?|log? }  → move/assign/log
- *   POST  /agents/sync                                         → agent sync
  *   POST  /sync                     { project, mode }          → sync
  *
  * Coverage:
@@ -19,8 +18,8 @@
  * Hermetic: a temp `.af` workspace is chdir'd into (so resolveProject() resolves via
  * cwd), the prefix `TST` is registered in a backed-up global config (restored after),
  * and the global `loka` block is stripped so the fire-and-forget post-action sync is
- * a no-op (no network). The agent-sync / sync NETWORK legs are NOT exercised here —
- * those routes are tested on their guardrail/validation paths only (not-configured →
+ * a no-op (no network). The sync NETWORK leg is NOT exercised here —
+ * that route is tested on their guardrail/validation paths only (not-configured →
  * 400), which never touch the network.
  *
  *   npx tsx --test src/__tests__/service-mutation.test.ts
@@ -138,15 +137,11 @@ before(() => {
     copyFileSync(GLOBAL_CONFIG, CONFIG_BACKUP);
     const parsed = (parseYaml(readFileSync(GLOBAL_CONFIG, 'utf-8')) || {}) as Record<string, unknown>;
     delete parsed.loka;
-    // Point the agent-platform upstream at a closed local port so POST /agents/sync
-    // fails fast (ECONNREFUSED → 502) instead of waiting on the configured host. We
-    // assert only the audit metadata for that route; the network leg is not under test.
-    parsed.agents = { upstream: { url: 'http://127.0.0.1:1/api' } };
     writeFileSync(GLOBAL_CONFIG, stringifyYaml(parsed), 'utf-8');
   } else {
-    // No global config existed — create one with a fast-failing upstream + no loka.
+    // No global config existed — create an empty one (no loka).
     mkdirSync(join(homedir(), '.af'), { recursive: true });
-    writeFileSync(GLOBAL_CONFIG, stringifyYaml({ agents: { upstream: { url: 'http://127.0.0.1:1/api' } } }), 'utf-8');
+    writeFileSync(GLOBAL_CONFIG, stringifyYaml({}), 'utf-8');
   }
 
   originalCwd = process.cwd();
@@ -374,19 +369,12 @@ describe('POST /sync (validation/guardrail — network leg NOT exercised)', () =
   });
 });
 
-// ── POST /agents/sync → guardrail only (no network) ──────────────────────────
+// ── POST /agents/sync → removed (AF-72: agent-platform shut down) ────────────
 
-describe('POST /agents/sync (guardrail — network leg NOT exercised)', () => {
-  it('journals plane=mutation, operation=agents.sync', async () => {
-    // The default config points upstream at a host that is unreachable in CI; we
-    // assert the request is journaled on the mutation plane with the right op. The
-    // outcome may be 200 (if reachable) or 502 (unreachable) — either way it must
-    // be recorded. We only assert the audit metadata, not the network outcome.
-    await call('POST', '/agents/sync', {});
-    const row = lastRow('/agents/sync');
-    assert.ok(row, 'agents.sync journaled');
-    assert.equal(row!.plane, 'mutation');
-    assert.equal(row!.operation, 'agents.sync');
+describe('POST /agents/sync (removed)', () => {
+  it('is no longer routed', async () => {
+    const res = await call('POST', '/agents/sync', {});
+    assert.equal(res.statusCode, 404);
   });
 });
 
