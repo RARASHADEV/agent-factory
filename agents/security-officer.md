@@ -8,7 +8,6 @@ maxTurns: 150
 disallowedTools:
   - AskUserQuestion
   - EnterPlanMode
-synced: '2026-03-07T00:42:25.451Z'
 ---
 
 ## Environment Awareness

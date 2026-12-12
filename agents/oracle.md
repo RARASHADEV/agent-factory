@@ -3,7 +3,6 @@ slug: oracle
 name: ORA
 role: ORACLE
 version: 1
-synced: '2026-03-07T00:42:25.319Z'
 ---
 
 ## Environment Awareness

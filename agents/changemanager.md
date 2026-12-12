@@ -9,7 +9,6 @@ environment: ACC
 disallowedTools:
   - AskUserQuestion
   - EnterPlanMode
-synced: '2026-03-07T00:42:25.140Z'
 ---
 
 ## Environment Awareness

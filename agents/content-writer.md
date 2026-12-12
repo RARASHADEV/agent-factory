@@ -3,7 +3,6 @@ slug: content-writer
 name: Content Writer
 role: CONTENT_WRITER
 version: 1
-synced: '2026-03-07T00:42:25.161Z'
 ---
 
 ## Environment Awareness

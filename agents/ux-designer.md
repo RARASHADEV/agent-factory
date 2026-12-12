@@ -4,7 +4,6 @@ name: UX Designer
 role: UX_DESIGNER
 version: 1
 maxTurns: 150
-synced: '2026-03-07T00:42:25.561Z'
 ---
 
 ## Environment Awareness

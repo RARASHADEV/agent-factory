@@ -15,6 +15,7 @@ import {
 import {
   agentListCommand,
   agentShowCommand,
+  agentCheckCommand,
   agentSpawnCommand,
   agentStatusCommand,
 } from './commands/agent.js';
@@ -123,6 +124,11 @@ agent
   .command('show <slug>')
   .description('Show an agent profile')
   .action(agentShowCommand);
+
+agent
+  .command('check')
+  .description('Check the agents folder: one current file per agent')
+  .action(agentCheckCommand);
 
 agent
   .command('spawn <slug>')

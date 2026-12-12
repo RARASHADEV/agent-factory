@@ -3,7 +3,6 @@ slug: testtwin
 name: Testtwin
 role: TESTTWIN
 version: 1
-synced: '2026-03-07T00:42:25.516Z'
 ---
 
 ## Environment Awareness

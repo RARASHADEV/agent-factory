@@ -7,7 +7,6 @@ maxTurns: 150
 environment: ACC
 disallowedTools:
   - AskUserQuestion
-synced: '2026-03-07T00:42:25.193Z'
 ---
 
 ## Environment Awareness

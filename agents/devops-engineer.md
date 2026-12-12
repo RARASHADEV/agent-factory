@@ -6,7 +6,6 @@ version: 4
 maxTurns: 150
 disallowedTools:
   - AskUserQuestion
-synced: '2026-03-07T00:42:25.218Z'
 ---
 
 ## Environment Awareness

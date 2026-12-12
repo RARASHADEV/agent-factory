@@ -11,6 +11,7 @@ import { heading, success, error, dim } from '../lib/format.js';
 import { auditLog } from '../lib/audit.js';
 import { sanitizedSpawnEnv } from '../lib/env-sanitize.js';
 import { postActivityToLoka } from '../lib/audit-bridge.js';
+import { checkAgentStore } from '../lib/core/agents.js';
 
 export interface AgentMeta {
   slug: string;
@@ -22,7 +23,6 @@ export interface AgentMeta {
   environment?: string;
   disallowedTools?: string[];
   tools?: string[];
-  synced?: string;
   /** AF-42: per-agent execution routing (backend/model/endpoint/toolCalling). */
   execution?: {
     backend?: string;
@@ -75,6 +75,28 @@ export function agentListCommand(): void {
   }
   console.log('');
   console.log(dim(`  ${agents.length} agent${agents.length === 1 ? '' : 's'}`));
+
+  const problems = checkAgentStore();
+  if (problems.length > 0) {
+    console.log('');
+    console.log(error(`${problems.length} problem${problems.length === 1 ? '' : 's'} in the agents folder. Run \`af agent check\` for details.`));
+  }
+}
+
+/** AF-73: `af agent check` — verify the agents folder holds one current file per agent. */
+export function agentCheckCommand(): void {
+  const problems = checkAgentStore();
+  if (problems.length === 0) {
+    console.log(success(`Agents folder OK (${AGENTS_DIR})`));
+    return;
+  }
+  console.log(heading('Agents folder problems'));
+  console.log('');
+  for (const p of problems) {
+    console.log(`  ${chalk.bold(p.file)}  ${p.problem}`);
+  }
+  console.log('');
+  process.exit(1);
 }
 
 export function agentShowCommand(slug: string): void {

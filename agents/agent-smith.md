@@ -1,12 +1,11 @@
 ---
-slug: agent smith
+slug: agent-smith
 name: Agent Smith
 role: AGENT SMITH
 version: 2
 maxTurns: 150
 disallowedTools:
   - AskUserQuestion
-synced: '2026-03-07T00:42:25.064Z'
 ---
 
 ## Environment Awareness

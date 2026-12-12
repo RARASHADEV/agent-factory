@@ -7,7 +7,6 @@ model: claude-opus-4-6
 maxTurns: 150
 disallowedTools:
   - AskUserQuestion
-synced: '2026-03-07T00:42:25.546Z'
 ---
 
 ## Environment Awareness

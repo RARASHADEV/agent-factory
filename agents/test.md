@@ -3,7 +3,6 @@ slug: test
 name: Test Agent
 role: TEST
 version: 1
-synced: '2026-03-07T00:42:25.487Z'
 ---
 
 ## Environment Awareness
