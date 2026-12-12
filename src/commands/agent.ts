@@ -12,6 +12,7 @@ import { auditLog } from '../lib/audit.js';
 import { sanitizedSpawnEnv } from '../lib/env-sanitize.js';
 import { postActivityToLoka } from '../lib/audit-bridge.js';
 import { checkAgentStore } from '../lib/core/agents.js';
+import { writeClaudeAgents } from '../lib/core/claude-agents.js';
 
 export interface AgentMeta {
   slug: string;
@@ -550,4 +551,40 @@ export function agentStatusCommand(ticket?: string, options?: { project?: string
       });
     } catch {}
   }
+}
+
+// ── AF-74: Claude Code integration ───────────────────────────────────────────
+
+/** `af agent export` — write the store's agents into Claude Code (~/.claude/agents). */
+export function agentExportCommand(opts: { quiet?: boolean } = {}): void {
+  const r = writeClaudeAgents();
+  if (!opts.quiet) {
+    console.log(success(`Claude Code agents updated in ${r.targetDir}`));
+    console.log(dim(`  ${r.written.length} written · ${r.unchanged.length} unchanged · ${r.removed.length} removed`));
+    if (r.removed.length) console.log(dim(`  removed: ${r.removed.join(', ')}`));
+  }
+  for (const s of r.skipped) {
+    console.log(error(`Skipped ${s.file}: ${s.reason}`));
+  }
+  if (r.skipped.length) process.exitCode = 1;
+}
+
+/** `af start <agent> [claude args…]` — open Claude Code with that agent loaded. */
+export function startCommand(slug: string, extra: string[] = []): void {
+  if (!loadAgent(slug)) {
+    console.log(error(`Agent "${slug}" not found. Run \`af agent list\` to see the agents.`));
+    process.exit(1);
+  }
+  // Make sure Claude Code sees the current definition.
+  writeClaudeAgents();
+  const cli = loadConfig().sdk?.cli || 'claude';
+  const child = spawn(cli, ['--agent', slug, ...extra], { stdio: 'inherit' });
+  child.on('error', (err) => {
+    console.log(error(`Could not start ${cli}: ${err.message}`));
+    process.exit(1);
+  });
+  child.on('exit', (code, signal) => {
+    if (signal) process.kill(process.pid, signal);
+    process.exit(code ?? 0);
+  });
 }

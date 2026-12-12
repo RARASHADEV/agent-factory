@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the af agent store and update Claude Code agents on change (AF-74)
+
+[Path]
+PathChanged=/home/vanara/projects/agent-factory/agents
+Unit=af-agents-export.service
+
+[Install]
+WantedBy=default.target

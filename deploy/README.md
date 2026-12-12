@@ -38,3 +38,15 @@ curl -s -H "$H" "$B/audit?limit=5"                            # cross-plane jour
 - Query (sync): `GET /projects`, `/projects/:p/status`, `/projects/:p/tasks`, `/tasks/:ticket`, `/agents[/:slug]`, `/pipelines[/:ticket]`
 - Mutation (sync): `POST /projects`, `POST /projects/:p/tasks`, `PATCH /tasks/:ticket`, `POST /agents/sync`, `POST /sync`
 - Observability: `GET /audit`, `GET /health`
+
+## Claude Code agents (AF-74)
+
+`af-agents-export.path` watches `agents/` and runs `af agent export`, which writes every agent into
+Claude Code's `~/.claude/agents/`. Install as a user unit (lingering must be on):
+
+```
+cp deploy/af-agents-export.{path,service} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now af-agents-export.path
+```
+
+`af start <agent>` opens Claude Code with that agent loaded (it exports first, so it never runs a stale copy).

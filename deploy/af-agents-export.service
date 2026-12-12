@@ -1,0 +1,7 @@
+[Unit]
+Description=Write af agents into Claude Code (~/.claude/agents) (AF-74)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/vanara/projects/agent-factory
+ExecStart=/home/vanara/.nvm/versions/node/v22.22.1/bin/node /home/vanara/projects/agent-factory/dist/cli.js agent export --quiet

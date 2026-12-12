@@ -16,6 +16,8 @@ import {
   agentListCommand,
   agentShowCommand,
   agentCheckCommand,
+  agentExportCommand,
+  startCommand,
   agentSpawnCommand,
   agentStatusCommand,
 } from './commands/agent.js';
@@ -129,6 +131,18 @@ agent
   .command('check')
   .description('Check the agents folder: one current file per agent')
   .action(agentCheckCommand);
+
+agent
+  .command('export')
+  .description('Write the agents into Claude Code (~/.claude/agents)')
+  .option('-q, --quiet', 'Only report problems')
+  .action(agentExportCommand);
+
+program
+  .command('start <agent> [claudeArgs...]')
+  .description('Open Claude Code with an agent loaded (e.g. af start architect)')
+  .allowUnknownOption()
+  .action((slug: string, claudeArgs: string[]) => startCommand(slug, claudeArgs));
 
 agent
   .command('spawn <slug>')
