@@ -1,0 +1,27 @@
+# Content Engine — Domain orchestration config
+# Phased execution: run 3 times with different objectives per phase
+domain: content-engine
+supervisor:
+  agent: orchestration-supervisor
+  goal: >
+    Build the Content Engine service end-to-end following the CE-1 architecture
+    at /home/vanara/projects/content-engine/docs/designs/CE-1.md.
+    The project lives at /home/vanara/projects/content-engine.
+    Follow the ai-digest pattern (Bun + Hono + bun:sqlite + React/Vite).
+    QA validates each deliverable before moving on.
+roster:
+  - engineer
+  - frontend-engineer
+  - qa
+policy:
+  max_delegations: 30           # enough for 6 tickets + QA passes
+  roster_only: true
+  token_budget: 800000          # generous for real implementation
+  timeout_seconds: 3600         # 1 hour wall-clock
+  required_finalizers:
+    - qa
+  max_revision_loops: 2
+  abort_on_no_progress: true
+  parallelizable:
+    - engineer
+    - frontend-engineer

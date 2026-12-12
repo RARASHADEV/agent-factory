@@ -1,0 +1,42 @@
+# Jarvis — Domain orchestration config
+# Voice & Ambient Intelligence for Hanuman
+# Remaining tasks: JAR-5, JAR-7, JAR-8, JAR-9, JAR-10, JAR-11, JAR-12
+domain: jarvis
+supervisor:
+  agent: orchestration-supervisor
+  goal: >
+    Build the Jarvis voice assistant end-to-end. The project lives at
+    /home/vanara/projects/jarvis-research. Follow the architecture in
+    docs/designs/JAR-2.md (backend) and docs/designs/JAR-3.md (UI).
+
+    Completed tasks (already merged to main): JAR-3 (voice Docker containers —
+    whisper STT on port 7801, kokoro TTS on port 8787), JAR-4 (Voice Gateway —
+    FastAPI/WebSocket in gateway/), JAR-6 (Svelte 5 visualizer scaffold in ui/).
+
+    Remaining tasks in dependency order:
+    - Wave 1 (parallel): JAR-8 (WebSocket + Audio Engine frontend), JAR-9 (Content Frame System)
+    - Wave 2: JAR-5 (Oracle Bridge Voice API — build as standalone voice-api service in gateway/voice_api.py, do NOT modify oracle-bridge)
+    - Wave 3: JAR-11 (UI Integration + Polish, depends on JAR-8 + JAR-9)
+    - Wave 4 (parallel): JAR-7 (Home Assistant), JAR-10 (Proactive Intelligence), JAR-12 (Hardening)
+
+    Task files with full acceptance criteria are in .af/tasks/backlog/.
+    The gateway/ directory has Python/FastAPI code. The ui/ directory has Svelte 5 + Vite + TypeScript.
+    IMPORTANT: Each agent MUST work on its own git branch (engineer/<TICKET>).
+    IMPORTANT: Do NOT run agents in parallel on the same checkout — run them sequentially or use worktrees.
+    IMPORTANT: NEVER modify code in /home/vanara/projects/oracle-bridge.
+roster:
+  - engineer
+  - frontend-engineer
+  - qa
+policy:
+  max_delegations: 40
+  roster_only: true
+  token_budget: 1200000
+  timeout_seconds: 7200         # 2 hours wall-clock
+  required_finalizers:
+    - qa
+  max_revision_loops: 2
+  abort_on_no_progress: true
+  parallelizable:
+    - engineer
+    - frontend-engineer

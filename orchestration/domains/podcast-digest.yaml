@@ -1,0 +1,40 @@
+# Podcast Digest — Domain orchestration config
+# Phased: architect → engineer → QA
+domain: podcast-digest
+supervisor:
+  agent: orchestration-supervisor
+  goal: >
+    Build the Podcast Digest module end-to-end. The project lives at
+    /home/vanara/projects/podcast-digest. Architecture and goals are defined in
+    .af/project.md.
+
+    This is a focused pipeline that:
+    1. Queries Content Engine (localhost:3004) for podcast_episode content from the last 24h
+    2. Sends transcripts to Claude Sonnet for highlight extraction
+    3. Returns a formatted "🎙 Podcast Highlights" Markdown block
+
+    Phase 1 — Architect designs the module structure, data flow, and API contract.
+    Creates task tickets in .af/tasks/backlog/ with acceptance criteria.
+
+    Phase 2 — Engineer implements the code following the architecture document.
+    Each task on its own git branch (engineer/<TICKET>), PR to main.
+
+    Phase 3 — QA validates each deliverable against acceptance criteria.
+
+    Stack: Bun + TypeScript + @anthropic-ai/sdk.
+    IMPORTANT: Each agent MUST work on its own git branch (engineer/<TICKET>).
+    IMPORTANT: NEVER modify /home/vanara/projects/ai-digest or /home/vanara/projects/content-engine.
+    IMPORTANT: NEVER run agents in parallel on the same checkout — use worktrees or run sequentially.
+roster:
+  - architect
+  - engineer
+  - qa
+policy:
+  max_delegations: 20
+  roster_only: true
+  token_budget: 800000
+  timeout_seconds: 3600         # 1 hour wall-clock
+  required_finalizers:
+    - qa
+  max_revision_loops: 2
+  abort_on_no_progress: true

@@ -3,3 +3,5 @@ dist/
 .env
 .af/audit.log
 .af/output/
+output/
+/result.md

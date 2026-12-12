@@ -1,0 +1,45 @@
+# Market Intelligence — Domain orchestration config
+# Stocks, indices, macro data pipeline
+domain: market-intelligence
+supervisor:
+  agent: orchestration-supervisor
+  goal: >
+    Build the Market Intelligence system for stocks, indices, and macro data.
+    The project lives at /home/vanara/projects/market-intelligence.
+    Research doc: /home/vanara/projects/market-intelligence/docs/INV-4-pipeline.md
+    Planning: /home/vanara/projects/market-intelligence/.ora/planning.md
+
+    MKI-1 (scaffolding) and MKI-5 (DB schema) are DONE — already committed to main.
+    The project boots on port 3006 with Hono API, SQLite, and 14 watchlist items seeded.
+    (5 indices, 4 ETFs, 4 stocks + ASML).
+
+    Execute tasks in dependency waves:
+    - Wave 1 (parallel): MKI-2 (Twelve Data client), MKI-3 (Finnhub client), MKI-4 (RSS feeds)
+    - Wave 2: MKI-6 (Cron scheduler — needs data clients from Wave 1)
+    - Wave 3: MKI-7 (FinBERT sidecar — independent Python service)
+    - Wave 4 (parallel): MKI-8 (Sentiment pipeline), MKI-9 (Qwen prompts)
+    - Wave 5 (parallel): MKI-10 (Sentiment storage), MKI-11 (Technical indicators)
+    - Wave 6 (parallel): MKI-12 (Daily brief), MKI-13 (Earnings), MKI-14 (Macro tracker)
+    - Wave 7: MKI-15 (Telegram bot)
+    - Wave 8 (parallel): MKI-16 (Alert scoring), MKI-17 (Digest automation)
+
+    Stack: Bun/TypeScript, SQLite (bun:sqlite), Hono, node-cron, grammY.
+    Follow existing patterns in src/ — see src/api/index.ts, src/db/index.ts for conventions.
+    Each agent MUST work on its own git branch (engineer/<TICKET>).
+    NEVER run agents in parallel on the same checkout — sequential or worktrees.
+
+roster:
+  - researcher
+  - engineer
+  - qa
+policy:
+  max_delegations: 50
+  roster_only: true
+  token_budget: 1500000
+  timeout_seconds: 7200         # 2 hours wall-clock
+  required_finalizers:
+    - qa
+  max_revision_loops: 2
+  abort_on_no_progress: true
+  parallelizable:
+    - engineer
