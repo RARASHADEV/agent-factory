@@ -79,7 +79,7 @@ export function writeClaudeAgents(
     if (!file.endsWith('.md')) continue;
     const slug = file.slice(0, -3);
     if (!AGENT_SLUG_RE.test(slug)) {
-      result.skipped.push({ file, reason: 'file name is not a valid agent name (run `af agent check`)' });
+      result.skipped.push({ file, reason: 'file name is not a valid agent name (run `af check`)' });
       continue;
     }
     let parsed: matter.GrayMatterFile<string>;

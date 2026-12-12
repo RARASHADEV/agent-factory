@@ -91,6 +91,8 @@ export interface GlobalConfig {
   loka?: LokaConfig;
   /** AF-53: `af serve` HTTP service configuration (design §8) */
   service?: ServiceConfig;
+  /** AF-76: address of the af web UI, used by `af edit` */
+  web?: { url?: string };
 }
 
 const DEFAULT_CONFIG: GlobalConfig = {

@@ -36,7 +36,7 @@ export async function statusCommand(options: StatusOptions): Promise<void> {
   }
 
   if (!hasAny) {
-    console.log(dim('  No tasks yet. Create one with `af task create "title"`.'));
+    console.log(dim('  No tasks yet. Create one with `af task new "title"`.'));
   }
 
   // Summary line

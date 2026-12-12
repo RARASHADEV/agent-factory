@@ -80,7 +80,7 @@ export function agentListCommand(): void {
   const problems = checkAgentStore();
   if (problems.length > 0) {
     console.log('');
-    console.log(error(`${problems.length} problem${problems.length === 1 ? '' : 's'} in the agents folder. Run \`af agent check\` for details.`));
+    console.log(error(`${problems.length} problem${problems.length === 1 ? '' : 's'} in the agents folder. Run \`af check\` for details.`));
   }
 }
 
@@ -123,13 +123,13 @@ interface SpawnOptions {
 export async function agentSpawnCommand(slug: string, options: SpawnOptions): Promise<void> {
   // Validate: either --task or --prompt must be provided
   if (!options.task && !options.prompt) {
-    console.log(error('Either --task <ticket> or --prompt <text> is required.'));
+    console.log(error('Tell the agent what to do: a task (af run ' + slug + ' --task AF-12) or a job (af run ' + slug + ' "...").'));
     process.exit(1);
   }
 
   const agent = loadAgent(slug);
   if (!agent) {
-    console.log(error(`Agent "${slug}" not found. Run \`af agent list\` to see available agents.`));
+    console.log(error(`Agent "${slug}" not found. Run \`af agents\` to see available agents.`));
     process.exit(1);
   }
 
@@ -244,7 +244,7 @@ export async function agentSpawnCommand(slug: string, options: SpawnOptions): Pr
     console.log(success(`Agent ${slug} spawned in background`));
     console.log(dim(`  PID: ${child.pid}`));
     console.log(dim(`  Output: ${outputDir}/`));
-    console.log(dim(`  Check: af agent status ${ticket}`));
+    console.log(dim(`  Check: af running ${ticket}`));
     return;
   }
 
@@ -384,7 +384,7 @@ export async function agentSpawnCommand(slug: string, options: SpawnOptions): Pr
     console.log(dim(`  Status: ${statusFile}`));
     console.log(dim(`  Log: ${logFile}`));
     console.log('');
-    console.log(dim('Check status: af agent status ' + task.ticket));
+    console.log(dim('Check status: af running ' + task.ticket));
     return;
   }
 
@@ -572,7 +572,7 @@ export function agentExportCommand(opts: { quiet?: boolean } = {}): void {
 /** `af start <agent> [claude args…]` — open Claude Code with that agent loaded. */
 export function startCommand(slug: string, extra: string[] = []): void {
   if (!loadAgent(slug)) {
-    console.log(error(`Agent "${slug}" not found. Run \`af agent list\` to see the agents.`));
+    console.log(error(`Agent "${slug}" not found. Run \`af agents\` to see the agents.`));
     process.exit(1);
   }
   // Make sure Claude Code sees the current definition.
@@ -587,4 +587,19 @@ export function startCommand(slug: string, extra: string[] = []): void {
     if (signal) process.kill(process.pid, signal);
     process.exit(code ?? 0);
   });
+}
+
+// ── AF-76: af edit ───────────────────────────────────────────────────────────
+
+export const DEFAULT_WEB_URL = 'http://100.64.41.76:3500';
+
+/** `af edit <agent>` — print the web UI address where this agent is edited. */
+export function editCommand(slug: string): void {
+  if (!loadAgent(slug)) {
+    console.log(error(`Agent "${slug}" not found. Run \`af agents\` to see the agents.`));
+    process.exit(1);
+  }
+  const base = (process.env.AF_WEB_URL || loadConfig().web?.url || DEFAULT_WEB_URL).replace(/\/+$/, '');
+  console.log(`Edit ${chalk.bold(slug)} in the web UI:`);
+  console.log(`  ${base}/agents/${slug}/edit`);
 }
